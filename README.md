@@ -1,8 +1,8 @@
 # sunRayPM CLI (`sunraypm`)
 
-> Fast, lightweight, standalone Unix-standard terminal client & institutional management tool for **[sunRayPM](https://sunraypm.com)**.
+> Terminal client for **[sunRayPM](https://sunraypm.com)**.
 
-[![Go Version](https://img.shields.io/badge/go-1.22+-blue.svg)](https://golang.org)
+[![Go Version](https://img.shields.io/badge/go-1.26+-blue.svg)](https://golang.org)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 ---
@@ -21,126 +21,106 @@ curl -fsSL https://raw.githubusercontent.com/DaddyChristmas/sunraypm-cli/main/in
 
 ---
 
-## 💻 Unix Filesystem Workflow
+## 💻 How it works
 
-sunRayPM CLI treats your nested workspace hierarchy like a virtual POSIX filesystem.
+Workspaces and containers are used like folders. Without arguments `sunraypm` starts a shell with
+completion (Tab); with arguments it runs one command.
 
 ```text
-sunray [SunRay Aerospace]❯ pwd
-/SunRay Technologies/Orbital Spacecraft/@Propulsion Stage
+$ sunraypm cd @roof
+/Demo Org/Roof project
 
-sunray [SunRay Aerospace]❯ ls -kb
-[sunRayPM] Terminal Kanban Board • Total: 7 tasks
+$ sunraypm ls
+  ID              TITLE          STATE        PROGRESS  DAYS  DATES                    COST
+  @615f8660  [T]  Order timber   done         100%      5     2026-12-27 → 2026-12-27  €4,000
+  @a8104d1b  [T]  Build frame    in progress   40%      8     2026-12-27 → 2027-01-04  €9,000
+  @a4be2d6a  [T]  Cover roof     blocked        0%      10    2027-01-04 → 2027-01-14  €12,000
+```
 
-=== [ ] TO DO (2) =========================================
-  ┌─ @10c2e3 Orbital Launch Milestone
-  │  Dur:  0d  •  Cost: $ 0    •  [░░░░░░░░░░]   0%
-  └─────────────────────────────────────────────────────
+A task is meant by `@` and its id, the start of it, or a part of its title: `@a4be`, `@"cover roof"`,
+`@cover`. If several tasks fit, nothing is changed and the CLI lists them.
 
-=== [~] IN PROGRESS (3) ===================================
-  ┌─ @0dca36 Avionics Firmware Telemetry
-  │  Dur:  3d  •  Cost: $ 600  •  [██████░░░░]  60%
-  └─────────────────────────────────────────────────────
+---
 
-=== [x] DONE (2) =========================================
-  ┌─ @8f2b10 Rocket Engine Stage 1 Static Fire
-  │  Dur:  5d  •  Cost: $1200  •  [██████████] 100%
-  └─────────────────────────────────────────────────────
+## 🛠️ Commands
+
+`help <command>` shows how a command is used.
+
+### Look around
+```text
+ls [-kb | -gnt | -tree] [--json] [@container]   List workspaces or tasks, or show them as board, timeline or tree
+cd <@workspace | @container | .. | />           Enter a workspace, or in the shell a container
+pwd                                             Show where you are
+cat <@task>                                     Show everything about a task
+kanban | gantt | tree [@container]              Board, timeline by date with the critical path, structure
+spaces [--json]                                 List your workspaces
+```
+
+### Change tasks
+```text
+touch "Title" [-d <days>] [-s <YYYY-MM-DD>] [-c <cost>] [-cur <EUR>]
+mkdir "Title" [-g | -m]                         Create a board, a timeline (-g) or a milestone (-m)
+set <@task> [progress=50] [days=5] [offset=2] [start=2027-03-01] [finish=2027-03-06]
+            [planned=1200] [actual=900] [currency=EUR] [distribution=linear|on_start|on_finish]
+done <@task...>                                 Mark tasks as done
+chmod <0-100> <@task...>                        Set the progress
+note <@task> "Text"                             Add a note (in the shell also: echo "Text" >> @task)
+mv <@task> <@container | / | "New title">       Move or rename
+cp <@task> ["New title"]                        Copy
+rm [-r] <@task...>                              Delete (-r with everything inside)
+ln [-d] <@first> <@next>                        Let a task wait for another one (-d ends it)
+shift <+Nd | -Nd> <@task...>                    Move the planned dates
+bulk <done | reopen | rm> <@task...>
+```
+
+### Manage the project
+The figures follow the same rules as the web app.
+```text
+evm [--json]                                    Earned value: BAC, PV, EV, AC, CPI, SPI, EAC, VAC
+scurve                                          Planned, earned and spent value over time
+mbe [--json]                                    Management by exception: costs, dates, progress, blockers, risks
+mbe limits [cost_overrun_pct=15] ...            Show or change the limits of the workspace
+cpm [-a]                                        Critical path (-a with the slack of all tasks)
+sprint [-a]                                     Running sprints and velocity (-a with finished ones)
+burndown [sprint name]                          Work left per day of a sprint
+risk [ls | top | matrix]                        Logged risks with expected loss, and the forecast
+risk inspect <@task>
+risk log "Title" -l <1-5> -i <1-5> [-task <@task>] [-c <category>] [-cost <amount>] [-delay <days>]
+                 [-review <YYYY-MM-DD>] [-plan "Text"]
+risk set <risk> [identified | mitigating | accepted | closed] [-l ...] [-i ...] ...
+risk rm <risk>
+raci <@container>                               Who is responsible for what
+workload                                        Workload of the team, or your own
+dispatch <@task>                                Sheet with all open steps up to a task
+report                                          Status report as Markdown
+export [space | user] [--json | --md]           The workspace, or everything stored about you
+```
+
+### Search and program
+```text
+grep <text>                                     Find tasks by title or notes
+find [-type <type>] [-overdue] [-blocked] [-done] [-todo]
+head | tail [-n <count>], wc, top, sunny, cal
+login, logout, status, ping, update, version, help [command]
 ```
 
 ---
 
-## 🎯 Fuzzy Task Reference Selector (`@`)
+## 🤖 In scripts
 
-Like modern developer command interfaces, typing `@` or pressing `Tab` inside the interactive shell pops up an interactive task selector box displaying short IDs, types, live progress bars, status badges, and costs:
+A command that fails ends with an exit code other than 0 and writes the reason to stderr. Output to
+files and pipes has no colors.
 
-```text
-sunray [SunRay Aerospace]❯ @
-  ┌── Select Task Reference (@...) ─────────────────────────────────────────────
-  │  REF        TYPE TITLE                      PROGRESS       STATUS         
-  ├───────────────────────────────────────────────────────────────────────────
-  │  @0dca36    [T]  Avionics Firmware Telemetry[ 60%]         [~] IN PROGRESS
-  │  @8f2b10    [C]  Propulsion Stage Engine    [100%]         [x] DONE       
-  │  @10c2e3    [M]  Orbital Launch Milestone   [  0%]         [ ] TO DO      
-  └───────────────────────────────────────────────────────────────────────────
+```bash
+sunraypm report > status.md
+sunraypm mbe --json | jq '.exceptions[] | select(.severity == "critical") | .title'
 ```
-
-Typing a specific task reference (e.g. `@0dca36` or `cat @0dca36`) renders the full task inspection card:
-
-```text
-   ┌── @0dca36 ──────────────────────────────────────────────
-   │ Implement OAuth2 Refresh
-   │ Status:   [IN PROGRESS]  Progress: [██████░░░░] (60%)
-   │ Duration: 3d  •  Cost: $600
-   │ Dates:    2026-09-24 → 2026-09-27
-   └─────────────────────────────────────────────────────────
-```
-
----
-
-## 🛠️ Complete Command Reference
-
-### 1. Navigation & Virtual Filesystem
-| Command | Syntax | Description |
-| :--- | :--- | :--- |
-| **`pwd`** | `pwd` | Print active hierarchical DAG breadcrumb path (`/Org/Space/@Parent`) |
-| **`cd`** | `cd <@space|@container|..|/>` | Navigate into workspace, container, parent level (`..`), or root (`/`) |
-| **`ls`** | `ls [-kb|-gnt|-tree]` | List items in tabular, Kanban (`-kb`), Gantt (`-gnt`), or Tree (`-tree`) view |
-| **`cat`** | `cat <@task>` | Inspect full task metadata card with progress, assignees, dates, and cost |
-
-### 2. Item & Container CRUD Operations
-| Command | Syntax | Description |
-| :--- | :--- | :--- |
-| **`touch`** | `touch "Title" [-d <days>] [-c <cost>]` | Create new task in active container/workspace |
-| **`mkdir`** | `mkdir "Title" [-m]` | Create new container or milestone (`-m`) |
-| **`mv`** | `mv <@task> <@dest_parent|"New Title">` | Reparent task to another container or rename |
-| **`cp`** | `cp <@task> ["New Title"]` | Duplicate / clone task |
-| **`rm`** | `rm [-r] <@task>` | Delete task or recursively delete container branch (`-r`) |
-| **`ln`** | `ln <@pred> <@succ>` | Link DAG dependency edge |
-| **`done`** | `done <@task>` | Quickly mark task 100% completed |
-| **`chmod`** | `chmod <0-100> <@task>` | Set task progress percentage |
-| **`echo`** | `echo "note" >> <@task>` | Append note or description to task |
-| **`shift`** | `shift <+Nd|-Nd> <@task1> [@task2...]` | Batch shift planned task schedules forward or backward by N days |
-| **`bulk`** | `bulk <done|reopen|rm> <@task1> [@task2...]` | Batch execute task operations simultaneously |
-
-### 3. Cognitive & Operational Intelligence
-| Command | Syntax | Description |
-| :--- | :--- | :--- |
-| **`risk`** / **`hml`** | `risk [ls|top|inspect <@task>]` | 8-signal predictive ML risk register & failure diagnostics |
-| **`workload`** / **`load`** | `workload` | Team cognitive load indices & overload saturation triage |
-| **`dispatch`** / **`ofp`** | `dispatch <@task> [--raw]` | Aviation-style operational task chain flight plan with multi-level DAG tree |
-
-### 4. Institutional Management & Analytics
-| Command | Syntax | Description |
-| :--- | :--- | :--- |
-| **`evm`** / **`df`** | `evm` | Real-time Earned Value Management (BAC, PV, EV, AC, CPI, SPI, EAC, VAC) |
-| **`scurve`** | `scurve` | Render cumulative spend and schedule delivery trajectory curve |
-| **`mbe`** | `mbe [-t <tolerance_pct>]` | Management by Exception triage (flags tasks breaching variance threshold) |
-| **`cpm`** | `cpm` | Determine and highlight the Critical Path delivery sequence |
-| **`sprint`** | `sprint` | Active sprint workload, velocity, and health |
-| **`burndown`** | `burndown` | ASCII sprint burndown trajectory chart |
-| **`raci`** | `raci <@container>` | Render RACI Responsibility Assignment Matrix |
-| **`audit`** / **`report`** | `report` | Generate 1-Click Executive Markdown project report |
-| **`export`** | `export [space|user] [--json|--md]` | GDPR Article 20 archive & workspace export |
-
-### 4. Search, Utilities & Diagnostics
-| Command | Syntax | Description |
-| :--- | :--- | :--- |
-| **`grep`** | `grep <query>` | Search tasks and descriptions by keyword |
-| **`find`** | `find . [-type task] [-overdue]` | Filter tasks by attributes |
-| **`head`** / **`tail`** | `head [-n 5]` / `tail` | View top or latest tasks |
-| **`wc`** | `wc` | Print count of items, total duration days, and total budget |
-| **`top`** / **`sunny`** | `top` / `sunny` | Live workspace dashboard and companion mascot status |
-| **`cal`** | `cal` | Terminal calendar highlighting configured working days |
-| **`whoami`** / **`ping`** | `whoami` / `ping` | View logged-in account, active workspace, and API latency |
-| **`login`** / **`logout`** | `login` / `logout` | Browser authentication and credential cleanup |
-| **`update`** | `update` | Self-updater for latest release |
 
 ---
 
 ## ⚙️ Configuration & Environment
 
-Credentials are automatically stored in `~/.sunraypm/config.json`.
+Your sign-in is stored in `~/.sunraypm/config.json`, readable only by you. `logout` removes it.
 
 You can also override settings via environment variables:
 
@@ -148,6 +128,7 @@ You can also override settings via environment variables:
 export SUNRAYPM_API_URL="https://api.sunraypm.com" # Default: https://api.sunraypm.com
 export SUNRAYPM_TOKEN="<your_jwt_token>"
 export SUNRAYPM_SPACE_ID="<default_space_id>"
+export NO_COLOR=1                                  # Output without colors
 ```
 
 ---

@@ -1,6 +1,7 @@
 # Binaries
 sunray
 sunraypm
+sunraypm-cli
 *.exe
 *.exe~
 *.dll
